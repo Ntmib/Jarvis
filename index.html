@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Дмитрий Ледовских — AI-агенты для бизнеса</title>
+<meta name="description" content="Создаю AI-агентов, которые управляют бизнесом: считают выручку, анализируют, пишут контент." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-0: #05060f;
+    --bg-1: #0a0b1e;
+    --neon-1: #7c5cff;
+    --neon-2: #00e0ff;
+    --neon-3: #ff4fd8;
+    --text: #e9ebff;
+    --text-dim: #9aa0c7;
+    --glass: rgba(20, 22, 50, 0.45);
+    --glass-brd: rgba(124, 92, 255, 0.25);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: radial-gradient(ellipse at top, #0d0f2b 0%, var(--bg-0) 55%, #02030a 100%);
+    color: var(--text);
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    overflow-x: hidden;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body { position: relative; }
+
+  /* Three.js canvas — фоновый космос */
+  #space-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* Туманность — мягкие цветные пятна за канвасом */
+  .nebula {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      radial-gradient(600px circle at 15% 20%, rgba(124, 92, 255, 0.25), transparent 60%),
+      radial-gradient(700px circle at 85% 75%, rgba(0, 224, 255, 0.18), transparent 60%),
+      radial-gradient(500px circle at 50% 100%, rgba(255, 79, 216, 0.15), transparent 60%);
+    filter: blur(20px);
+  }
+
+  /* Сетка-grid для глубины */
+  .grid-floor {
+    position: fixed;
+    bottom: -10vh;
+    left: 50%;
+    transform: translateX(-50%) perspective(700px) rotateX(65deg);
+    width: 200vw;
+    height: 60vh;
+    z-index: 1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgba(124, 92, 255, 0.18) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 224, 255, 0.12) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: linear-gradient(to top, black 20%, transparent 80%);
+  }
+
+  main {
+    position: relative;
+    z-index: 10;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 80px 24px 120px;
+  }
+
+  /* HERO */
+  .hero {
+    text-align: center;
+    padding: 60px 0 80px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: var(--glass);
+    border: 1px solid var(--glass-brd);
+    border-radius: 999px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 32px;
+    animation: floatSoft 4s ease-in-out infinite;
+  }
+
+  .badge-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--neon-2);
+    box-shadow: 0 0 12px var(--neon-2);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(1.3); }
+  }
+
+  @keyframes floatSoft {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+
+  h1 {
+    font-size: clamp(40px, 7vw, 84px);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    margin-bottom: 24px;
+    background: linear-gradient(135deg, #fff 0%, #b9b3ff 50%, var(--neon-2) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 30px rgba(124, 92, 255, 0.3));
+  }
+
+  .hero-sub {
+    font-size: clamp(17px, 2vw, 22px);
+    color: var(--text-dim);
+    max-width: 640px;
+    margin: 0 auto 48px;
+    line-height: 1.5;
+  }
+
+  .hero-sub strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* Планета — 3D-сфера через css */
+  .planet-wrap {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    margin: 0 auto 56px;
+    perspective: 800px;
+  }
+
+  .planet {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 30% 30%, #ffffff 0%, transparent 8%),
+      radial-gradient(circle at 35% 35%, #c4b5fd 0%, #7c5cff 30%, #3b1d8a 70%, #0a0420 100%);
+    box-shadow:
+      inset -20px -30px 60px rgba(0, 0, 0, 0.6),
+      inset 20px 20px 40px rgba(124, 92, 255, 0.3),
+      0 0 60px rgba(124, 92, 255, 0.5),
+      0 0 120px rgba(0, 224, 255, 0.2);
+    animation: rotate3d 20s linear infinite;
+    position: relative;
+  }
+
+  .planet::before {
+    content: '';
+    position: absolute;
+    inset: -30px;
+    border: 1px solid rgba(0, 224, 255, 0.3);
+    border-radius: 50%;
+    transform: rotateX(75deg);
+    animation: ring 10s linear infinite;
+  }
+
+  .planet::after {
+    content: '';
+    position: absolute;
+    inset: -50px;
+    border: 1px dashed rgba(255, 79, 216, 0.2);
+    border-radius: 50%;
+    transform: rotateX(75deg) rotateZ(20deg);
+    animation: ring 15s linear infinite reverse;
+  }
+
+  @keyframes rotate3d {
+    from { transform: rotateY(0); }
+    to { transform: rotateY(360deg); }
+  }
+
+  @keyframes ring {
+    from { transform: rotateX(75deg) rotateZ(0); }
+    to { transform: rotateX(75deg) rotateZ(360deg); }
+  }
+
+  /* CARDS */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 24px;
+    margin-bottom: 96px;
+  }
+
+  .card {
+    position: relative;
+    padding: 32px 28px;
+    background: var(--glass);
+    border: 1px solid var(--glass-brd);
+    border-radius: 20px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transform-style: preserve-3d;
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s, box-shadow 0.3s;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 50%), rgba(124, 92, 255, 0.15), transparent 40%);
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+
+  .card:hover {
+    border-color: rgba(124, 92, 255, 0.6);
+    box-shadow: 0 20px 60px rgba(124, 92, 255, 0.2);
+  }
+
+  .card:hover::before { opacity: 1; }
+
+  .card-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+    font-size: 24px;
+    background: linear-gradient(135deg, rgba(124, 92, 255, 0.3), rgba(0, 224, 255, 0.15));
+    border: 1px solid rgba(124, 92, 255, 0.4);
+    box-shadow: 0 0 20px rgba(124, 92, 255, 0.3);
+    transform: translateZ(20px);
+  }
+
+  .card h3 {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: var(--text);
+    transform: translateZ(15px);
+  }
+
+  .card p {
+    color: var(--text-dim);
+    font-size: 15px;
+    line-height: 1.55;
+    transform: translateZ(10px);
+  }
+
+  /* CTA */
+  .cta-wrap {
+    text-align: center;
+    padding: 40px 0;
+  }
+
+  .cta-title {
+    font-size: clamp(24px, 3.5vw, 36px);
+    font-weight: 600;
+    margin-bottom: 16px;
+    letter-spacing: -0.02em;
+  }
+
+  .cta-desc {
+    color: var(--text-dim);
+    font-size: 17px;
+    margin-bottom: 36px;
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .cta-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 40px;
+    background: linear-gradient(135deg, var(--neon-1) 0%, #5a3fd9 100%);
+    color: white;
+    text-decoration: none;
+    font-size: 18px;
+    font-weight: 600;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow:
+      0 10px 40px rgba(124, 92, 255, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    transform-style: preserve-3d;
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s;
+    overflow: hidden;
+  }
+
+  .cta-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.4) 50%, transparent 70%);
+    transform: translateX(-100%);
+    transition: transform 0.6s;
+  }
+
+  .cta-btn:hover {
+    transform: translateY(-3px) scale(1.02);
+    box-shadow:
+      0 20px 60px rgba(124, 92, 255, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+
+  .cta-btn:hover::before { transform: translateX(100%); }
+
+  .cta-btn svg {
+    width: 22px;
+    height: 22px;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+  }
+
+  footer {
+    text-align: center;
+    margin-top: 80px;
+    padding-top: 32px;
+    border-top: 1px solid rgba(124, 92, 255, 0.1);
+    color: var(--text-dim);
+    font-size: 13px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  @media (max-width: 640px) {
+    main { padding: 40px 20px 80px; }
+    .hero { padding: 20px 0 40px; }
+    .planet-wrap { width: 160px; height: 160px; margin-bottom: 40px; }
+    .cards { gap: 16px; margin-bottom: 64px; }
+    .card { padding: 24px 20px; }
+    .cta-btn { padding: 18px 32px; font-size: 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="space-canvas"></canvas>
+<div class="nebula"></div>
+<div class="grid-floor"></div>
+
+<main>
+  <section class="hero">
+    <div class="badge">
+      <span class="badge-dot"></span>
+      AI-эксперт &middot; автор курсов по вайбкодингу
+    </div>
+
+    <div class="planet-wrap">
+      <div class="planet"></div>
+    </div>
+
+    <h1>Дмитрий Ледовских</h1>
+
+    <p class="hero-sub">
+      Помогаю бизнесу <strong>эффективно использовать нейросети</strong> в работе и в жизни.
+      Создаю AI-агентов, которые берут рутину на себя – чтобы вы занимались стратегией, а не таблицами.
+    </p>
+  </section>
+
+  <section class="cards">
+    <article class="card" data-tilt>
+      <div class="card-icon">📊</div>
+      <h3>Управление бизнесом</h3>
+      <p>Агенты считают выручку, ведут отчётность и держат руку на пульсе ключевых метрик – круглосуточно.</p>
+    </article>
+
+    <article class="card" data-tilt>
+      <div class="card-icon">🧠</div>
+      <h3>Аналитика и решения</h3>
+      <p>Анализируют данные, находят узкие места и подсказывают, где вы теряете деньги, а где можно расти.</p>
+    </article>
+
+    <article class="card" data-tilt>
+      <div class="card-icon">✍️</div>
+      <h3>Контент на автомате</h3>
+      <p>Пишут посты, сценарии, рассылки в вашем голосе – ровно так, как написали бы вы сами, только быстрее.</p>
+    </article>
+  </section>
+
+  <section class="cta-wrap">
+    <h2 class="cta-title">Хочешь такого же агента себе?</h2>
+    <p class="cta-desc">Напиши в Telegram – разберём твою задачу и подберём решение под бизнес.</p>
+    <a id="tg-btn" class="cta-btn" href="#" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
+      </svg>
+      Связаться в Telegram
+    </a>
+  </section>
+
+  <footer>
+    &copy; <span id="year"></span> &middot; Дмитрий Ледовских
+  </footer>
+</main>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+  // === Telegram-ссылка — поменяй username на свой личный аккаунт ===
+  const TELEGRAM_USERNAME = 'mcdenil';
+  document.getElementById('tg-btn').href = `https://t.me/${TELEGRAM_USERNAME}`;
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  // === Космос на three.js: звёздное поле с параллаксом ===
+  import * as THREE from 'three';
+
+  const canvas = document.getElementById('space-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 2000);
+  camera.position.z = 5;
+
+  // Слой 1 — мелкие далёкие звёзды
+  const makeStarLayer = (count, size, color, spread, opacity) => {
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3]     = (Math.random() - 0.5) * spread;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * spread;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * spread;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color,
+      size,
+      transparent: true,
+      opacity,
+      sizeAttenuation: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    return new THREE.Points(geo, mat);
+  };
+
+  const farStars = makeStarLayer(2500, 0.02, 0xffffff, 60, 0.7);
+  const midStars = makeStarLayer(800, 0.04, 0xb9b3ff, 40, 0.85);
+  const nearStars = makeStarLayer(300, 0.07, 0x00e0ff, 25, 0.9);
+  scene.add(farStars, midStars, nearStars);
+
+  // Параллакс от мыши
+  let mx = 0, my = 0;
+  let tx = 0, ty = 0;
+  window.addEventListener('mousemove', (e) => {
+    tx = (e.clientX / window.innerWidth - 0.5) * 0.6;
+    ty = (e.clientY / window.innerHeight - 0.5) * 0.6;
+  });
+
+  // Resize
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Анимация
+  const clock = new THREE.Clock();
+  function animate() {
+    const t = clock.getElapsedTime();
+    farStars.rotation.y = t * 0.01;
+    midStars.rotation.y = t * 0.02;
+    nearStars.rotation.y = t * 0.04;
+
+    mx += (tx - mx) * 0.05;
+    my += (ty - my) * 0.05;
+    camera.position.x = mx;
+    camera.position.y = -my;
+    camera.lookAt(scene.position);
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  animate();
+
+  // === 3D-tilt на карточках при наведении мыши ===
+  const tiltCards = document.querySelectorAll('[data-tilt]');
+  tiltCards.forEach((card) => {
+    card.addEventListener('mousemove', (e) => {
+      const rect = card.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const rx = ((y / rect.height) - 0.5) * -10;
+      const ry = ((x / rect.width) - 0.5) * 10;
+      card.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-4px)`;
+      card.style.setProperty('--mx', `${x}px`);
+      card.style.setProperty('--my', `${y}px`);
+    });
+    card.addEventListener('mouseleave', () => {
+      card.style.transform = '';
+    });
+  });
+</script>
+
+</body>
+</html>
